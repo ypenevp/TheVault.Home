@@ -50,7 +50,7 @@ public class AuthService {
         userRepository.save(user);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthResponse loginUser(LoginRequest request) {
 
         User user = userRepository.findByUsername(request.username()).orElse(null);
