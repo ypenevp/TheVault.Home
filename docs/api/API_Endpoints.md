@@ -6,6 +6,8 @@ REST API reference for the TheVault.Home Spring Boot backend.
 
 ## General Conventions
 
+**Quick links** · [Auth](#auth-module) · [Homes](#homes-module) · [Media](#media-module) · [Albums](#albums-module) · [Notes](#notes-module)
+
 ### Host & Port
 
 `http://127.0.0.1:7070`
@@ -55,7 +57,6 @@ General errors use `GeneralErrorResponse`. Validation errors use `ValidationErro
 | `path` | String | Request path. |
 | `fieldErrors` | Object (String → String) | Validation messages by field, present in validation errors. |
 
-**Quick links** · [Auth](#auth-module) · [Homes](#homes-module) · [Media](#media-module) · [Albums](#albums-module) · [Notes](#notes-module)
 
 ---
 
