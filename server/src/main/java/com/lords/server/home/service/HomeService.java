@@ -15,16 +15,13 @@ import com.lords.server.home.repository.HomeMemberRepository;
 import com.lords.server.home.repository.HomeRepository;
 import com.lords.server.media.entity.Media;
 import com.lords.server.media.repository.MediaRepository;
+import com.lords.server.media.service.MediaFileService;
 import com.lords.server.note.repository.NoteRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 
 @Service
@@ -37,13 +34,15 @@ public class HomeService {
 
     private final NoteRepository noteRepository;
     private final MediaRepository mediaRepository;
+    private final MediaFileService mediaFileService;
 
-    public HomeService(HomeRepository homeRepository, UserRepository userRepository, HomeMemberRepository homeMemberRepository, MediaRepository mediaRepository, NoteRepository noteRepository) {
+    public HomeService(HomeRepository homeRepository, UserRepository userRepository, HomeMemberRepository homeMemberRepository, MediaRepository mediaRepository, NoteRepository noteRepository, MediaFileService mediaFileService) {
         this.homeRepository = homeRepository;
         this.userRepository = userRepository;
         this.homeMemberRepository = homeMemberRepository;
         this.mediaRepository = mediaRepository;
         this.noteRepository = noteRepository;
+        this.mediaFileService = mediaFileService;
     }
 
     @Transactional
@@ -83,7 +82,7 @@ public class HomeService {
 
     @Transactional
     public HomeResponse updateHome(Long homeId, Long currentUserId, HomeUpdateRequest request) {
-        Home home = homeRepository.findById(homeId)
+        Home home = homeRepository.findByIdForUpdate(homeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Home not found"));
 
         if (!home.getOwner().getId().equals(currentUserId)) {
@@ -96,7 +95,7 @@ public class HomeService {
 
     @Transactional
     public HomeResponse updateStorage(Long homeId, Long currentUserId, HomeUpdateStorage request) {
-        Home home = homeRepository.findById(homeId)
+        Home home = homeRepository.findByIdForUpdate(homeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Home not found"));
 
         home.setMaxSizeInBytes(request.newStorage());
@@ -105,32 +104,26 @@ public class HomeService {
 
     @Transactional
     public void deleteHome(Long homeId, Long currentUserId) {
-        Home home = homeRepository.findById(homeId)
+        Home home = homeRepository.findByIdForUpdate(homeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Home not found"));
 
         if (!home.getOwner().getId().equals(currentUserId)) {
             throw new AccessDeniedException("You don't have permission to Delete this home");
         }
 
-        List<Media> mediaList = mediaRepository.findAllByHomeOrderByIdAsc(home);
-
-        for (Media media : mediaList) {
-            try {
-                Path filePath = Path.of(media.getPath());
-                Files.deleteIfExists(filePath);
-            } catch (IOException e) {
-                throw new UncheckedIOException("Failed to delete media file: " + media.getPath(), e);
-            }
-        }
+        List<String> filePaths = mediaRepository.findAllByHomeOrderByIdAsc(home).stream()
+                .map(Media::getPath)
+                .toList();
 
         noteRepository.deleteAllByHome(home);
         mediaRepository.deleteAllByHome(home);
         homeRepository.delete(home);
+        mediaFileService.deleteAfterCommit(filePaths);
     }
 
     @Transactional
     public void addMember(Long homeId, Long currentUserId, String usernameToAdd) {
-        Home home = homeRepository.findById(homeId)
+        Home home = homeRepository.findByIdForUpdate(homeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Home not found"));
 
         if (!home.getOwner().getId().equals(currentUserId)) {
@@ -156,7 +149,7 @@ public class HomeService {
 
     @Transactional
     public void kickMember(Long homeId, Long currentUserId, String usernameToDelete) {
-        Home home = homeRepository.findById(homeId)
+        Home home = homeRepository.findByIdForUpdate(homeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Home not found"));
 
         if (!home.getOwner().getId().equals(currentUserId)) {
@@ -193,7 +186,7 @@ public class HomeService {
 
     @Transactional
     public void changeOwner(Long homeId, Long currentUserId, String newOwnerUsername) {
-        Home home = homeRepository.findById(homeId)
+        Home home = homeRepository.findByIdForUpdate(homeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Home not found"));
 
         if (!home.getOwner().getId().equals(currentUserId)) {
@@ -202,6 +195,10 @@ public class HomeService {
 
         User newOwner = userRepository.findByUsername(newOwnerUsername)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (newOwner.getId().equals(currentUserId)) {
+            throw new DuplicateResourceException("User is already the owner of this home");
+        }
+
 
         if (homeMemberRepository.existsByHomeAndUser(home, newOwner)) {
             HomeMember newOwnerMember = homeMemberRepository.findByHomeAndUser(home, newOwner)

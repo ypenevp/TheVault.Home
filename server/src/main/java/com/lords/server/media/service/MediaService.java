@@ -22,6 +22,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
 
 
 @Service
@@ -34,20 +36,22 @@ public class MediaService {
     private final UserRepository userRepository;
 
     private final HomeMemberRepository  homeMemberRepository;
+    private final MediaFileService mediaFileService;
 
 
-    public MediaService(MediaRepository mediaRepository, HomeRepository homeRepository,  UserRepository userRepository,  HomeMemberRepository  homeMemberRepository) {
+    public MediaService(MediaRepository mediaRepository, HomeRepository homeRepository,  UserRepository userRepository,  HomeMemberRepository  homeMemberRepository, MediaFileService mediaFileService) {
         this.mediaRepository = mediaRepository;
         this.homeRepository = homeRepository;
         this.userRepository = userRepository;
         this.homeMemberRepository = homeMemberRepository;
+        this.mediaFileService = mediaFileService;
     }
 
     @Transactional
     public MediaResponse uploadMedia(MultipartFile file, Long homeId, Long userId) {
         User currentUser = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        Home home = homeRepository.findById(homeId)
+        Home home = homeRepository.findByIdForUpdate(homeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Home not found"));
 
         if (!home.getOwner().getId().equals(currentUser.getId()) && !homeMemberRepository.existsByHomeAndUser(home, currentUser)){
@@ -59,7 +63,7 @@ public class MediaService {
         }
 
         try {
-            String storedName = System.currentTimeMillis() + "_" + file.getOriginalFilename();
+            String storedName = System.currentTimeMillis() + "_" + UUID.randomUUID() + "_" + file.getOriginalFilename();
             Path uploadDir = Path.of(storagePath);
             Path uploadPath = uploadDir.resolve(storedName);
 
@@ -98,26 +102,22 @@ public class MediaService {
 
         User currentUser = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        Long homeId = mediaRepository.findHomeIdById(mediaId)
+                .orElseThrow(() -> new ResourceNotFoundException("Media not found"));
+        Home currentHome = homeRepository.findByIdForUpdate(homeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Home not found"));
         Media deleteMedia = mediaRepository.findById(mediaId)
                 .orElseThrow(() -> new ResourceNotFoundException("Media not found"));
-        Home currentHome = deleteMedia.getHome();
 
         if (!currentHome.getOwner().getId().equals(currentUser.getId()) && !homeMemberRepository.existsByHomeAndUser(currentHome, currentUser)){
             throw new AccessDeniedException("You don't have permission to delete media from this home");
         }
 
-        Path filePath = Path.of(deleteMedia.getPath());
-        try {
-            Files.deleteIfExists(filePath);
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to delete file from storage", e);
-        }
-
-        Home home = deleteMedia.getHome();
-        long newSize = home.getTotalSizeInBytes() - deleteMedia.getSizeInBytes();
-        home.setTotalSizeInBytes(Math.max(newSize, 0));
-        homeRepository.save(home);
+        long newSize = currentHome.getTotalSizeInBytes() - deleteMedia.getSizeInBytes();
+        currentHome.setTotalSizeInBytes(Math.max(newSize, 0));
+        homeRepository.save(currentHome);
         mediaRepository.delete(deleteMedia);
+        mediaFileService.deleteAfterCommit(List.of(deleteMedia.getPath()));
     }
 
     private Page<MediaResponse> getFilteredMedia(Long homeId, Long userId, String mimeTypePrefix, Pageable pageable) {

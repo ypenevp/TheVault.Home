@@ -12,7 +12,7 @@ import java.time.LocalDate;
 @Entity
 @Getter
 @Setter
-@Table(name = "home_members")
+@Table(name = "home_members", uniqueConstraints = @UniqueConstraint(name = "uq_home_members_home_user", columnNames = {"home_id", "user_id"}))
 public class HomeMember {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

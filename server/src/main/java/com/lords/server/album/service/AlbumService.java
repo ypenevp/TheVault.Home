@@ -10,6 +10,7 @@ import com.lords.server.album.repository.AlbumRepository;
 import com.lords.server.auth.entity.User;
 import com.lords.server.auth.repository.UserRepository;
 import com.lords.server.exception.custom.AccessDeniedException;
+import com.lords.server.exception.custom.DuplicateResourceException;
 import com.lords.server.exception.custom.InvalidMediaTypeException;
 import com.lords.server.exception.custom.ResourceNotFoundException;
 import com.lords.server.home.entity.Home;
@@ -87,7 +88,8 @@ public class AlbumService {
 
     @Transactional
     public void deleteAlbum(Long albumId, Long currentUserId) {
-        Album album = loadAlbum(albumId);
+        Album album = albumRepository.findByIdForUpdate(albumId)
+                .orElseThrow(() -> new ResourceNotFoundException("Album not found"));
         User user = loadUser(currentUserId);
         requireOwner(album.getHome(), user);
 
@@ -97,7 +99,8 @@ public class AlbumService {
 
     @Transactional
     public void addImageToAlbum(Long mediaId, Long albumId, Long currentUserId) {
-        Album album = loadAlbum(albumId);
+        Album album = albumRepository.findByIdForUpdate(albumId)
+                .orElseThrow(() -> new ResourceNotFoundException("Album not found"));
         User user = loadUser(currentUserId);
         requireHomeAccess(album.getHome(), user);
 
@@ -107,6 +110,10 @@ public class AlbumService {
         requireImageMedia(media);
         requireSameHome(album.getHome(), media);
 
+        if (albumImageRepository.existsByAlbumAndMedia(album, media)) {
+            throw new DuplicateResourceException("Image is already in this album");
+        }
+
         AlbumImage albumImage = new AlbumImage();
         albumImage.setAlbum(album);
         albumImage.setMedia(media);
@@ -115,7 +122,8 @@ public class AlbumService {
 
     @Transactional
     public void removeImageFromAlbum(Long mediaId, Long albumId, Long currentUserId) {
-        Album album = loadAlbum(albumId);
+        Album album = albumRepository.findByIdForUpdate(albumId)
+                .orElseThrow(() -> new ResourceNotFoundException("Album not found"));
         User user = loadUser(currentUserId);
         requireHomeAccess(album.getHome(), user);
 

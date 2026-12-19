@@ -499,7 +499,7 @@ Empty
 | `homeId` | Path | Long | Yes | Home ID. |
 | `username` | Body | String | Yes | Nonblank username of the new owner. |
 
-An existing membership of the incoming owner is removed, if present. The previous owner receives a membership record.
+The new owner must differ from the current owner. An existing membership of the incoming owner is removed, if present. The previous owner receives a membership record.
 
 **Request format**
 
@@ -575,6 +575,8 @@ file = photo.jpg (binary file contents)
 | Parameter | Location | Type | Required | Description |
 |---|---|---|---|---|
 | `id` | Path | Long | Yes | Media ID. |
+
+Deleting a file also removes its associations with any albums. Physical file deletion follows a successful database transaction. Failed file deletions are retried.
 
 **Request format**
 
@@ -931,7 +933,7 @@ Empty
 | `albumId` | Path | Long | Yes | Album ID. |
 | `mediaId` | Path | Long | Yes | Existing media ID. |
 
-The media must have an `image/` MIME type and belong to the same home as the album.
+The media must have an `image/` MIME type and belong to the same home as the album. An image can appear only once in each album.
 
 **Request format**
 
@@ -1061,7 +1063,7 @@ Empty
 | `noteId` | Path | Long | Yes | Note ID. |
 | `isPublic` | Body | Boolean | Yes | `true` shares the note with its home, `false` makes it private. |
 
-A Boolean value is necessary for successful persistence because the entity's visibility column is non-nullable. The request DTO has no field-level validation constraint.
+The Boolean field is required and validated before the note is updated.
 
 **Request format**
 

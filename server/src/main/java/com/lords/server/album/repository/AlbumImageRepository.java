@@ -12,4 +12,5 @@ public interface AlbumImageRepository extends JpaRepository<AlbumImage, Long> {
     void deleteAllByAlbum(Album album);
     void deleteByMediaAndAlbum(Media media, Album album);
     Page<AlbumImage> findAllByAlbum(Album album, Pageable pageable);
+    boolean existsByAlbumAndMedia(Album album, Media media);
 }

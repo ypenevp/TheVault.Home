@@ -10,7 +10,7 @@ import org.hibernate.annotations.OnDeleteAction;
 @Entity
 @Getter
 @Setter
-@Table(name = "album_images")
+@Table(name = "album_images", uniqueConstraints = @UniqueConstraint(name = "uq_album_images_album_media", columnNames = {"album_id", "media_id"}))
 public class AlbumImage {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -24,6 +24,7 @@ public class AlbumImage {
 
     @ManyToOne
     @JoinColumn(name = "media_id", nullable = false)
+    @OnDelete(action = OnDeleteAction.CASCADE)
     private Media media;
 
 }
